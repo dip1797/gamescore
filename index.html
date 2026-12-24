@@ -1,0 +1,1514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A0E19" />
+  <title>Kachuful Scorekeeper</title>
+
+  <!-- Optional live sync. Snapshot/local scorekeeping works without Firebase. -->
+  <!-- <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script> -->
+  <!-- <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script> -->
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Manrope:wght@500;600;700;800&display=swap');
+
+    :root{
+      --bg:#0A0E19; --bg2:#10162A; --panel:#151C31; --panel2:#1D2640; --panel3:#28335A;
+      --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.15);
+      --text:#F5F2EA; --muted:#8E97B3; --dim:#5E6785;
+      --gold:#FFC94A; --gold2:#FF9F1C; --good:#3DDC97; --bad:#FF5C6C; --warn:#FFB547;
+      --ink:#0A0E19;
+      --nav-h:68px; --r:22px;
+      --display:"Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+      --body:"Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%}
+    body{
+      font-family:var(--body);color:var(--text);background:var(--bg);
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(255,201,74,.10), transparent 60%),
+        radial-gradient(ellipse 60% 40% at 100% 100%, rgba(88,114,255,.12), transparent 60%);
+      background-attachment:fixed;
+      -webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;
+    }
+    button,input,textarea{font:inherit;color:inherit}
+    button{border:0;background:none;cursor:pointer;touch-action:manipulation;padding:0}
+    button:disabled{cursor:default}
+    button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+    .wrap{width:min(1100px,calc(100% - 24px));margin:0 auto}
+    .page{min-height:100vh;padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px)}
+    .page.no-nav{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+    .pos{color:var(--good)} .neg{color:var(--bad)} .zero{color:var(--dim)} .warn-t{color:var(--warn)}
+
+    /* Top bar */
+    .topbar{position:sticky;top:0;z-index:40;padding-top:env(safe-area-inset-top);background:rgba(10,14,25,.8);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+    .topbar-row{display:flex;align-items:center;justify-content:space-between;gap:10px;height:56px}
+    .brand{display:flex;align-items:center;gap:9px;font-family:var(--display);font-weight:800;font-size:1.15rem;letter-spacing:-.02em}
+    .brand-mark{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,var(--gold),var(--gold2));color:var(--ink);font-size:1rem}
+    .top-actions{display:flex;gap:6px;min-width:0}
+    .chip-btn{height:36px;padding:0 13px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:.78rem;font-weight:800;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+
+    /* Headings */
+    .kicker{margin:0;font-size:.7rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+    .h-title{margin:4px 0 0;font-family:var(--display);font-weight:800;font-size:1.45rem;letter-spacing:-.03em;line-height:1.05}
+    .sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:0 0 12px}
+
+    /* Panels */
+    .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+    .stack{display:grid;gap:12px}
+    .grid-2{display:grid;gap:12px}
+    @media(min-width:760px){.grid-2{grid-template-columns:1fr 1fr}}
+
+    /* Buttons */
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 18px;border-radius:16px;font-weight:800;font-size:.95rem;transition:transform .1s, filter .15s;text-align:center}
+    .btn:active{transform:scale(.97)}
+    .btn-gold{background:linear-gradient(135deg,var(--gold),var(--gold2));color:var(--ink);box-shadow:0 8px 24px rgba(255,170,40,.22)}
+    .btn-soft{background:var(--panel2);border:1px solid var(--line2)}
+    .btn-ghost{background:transparent;border:1px solid var(--line2)}
+    .btn-danger{background:var(--bad);color:#fff}
+    .btn-full{width:100%}
+    .btn-sm{min-height:36px;padding:0 12px;border-radius:11px;font-size:.78rem}
+    .btn[disabled]{opacity:.4}
+    .btn-row{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+
+    /* Segmented choices */
+    .seg{display:grid;grid-template-columns:repeat(var(--n,2),1fr);gap:5px;padding:5px;background:var(--bg2);border:1px solid var(--line);border-radius:16px}
+    .seg button{min-height:48px;border-radius:12px;font-weight:800;font-size:.88rem;color:var(--muted);padding:6px 8px;line-height:1.15}
+    .seg button small{display:block;font-size:.68rem;font-weight:700;opacity:.8;margin-top:2px}
+    .seg button.on{background:var(--panel3);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2),0 4px 12px rgba(0,0,0,.25)}
+    .field{display:grid;gap:8px}
+    .label{font-size:.7rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+    .help{margin:6px 0 0;font-size:.8rem;color:var(--muted);line-height:1.4}
+    .input{width:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:14px;padding:13px 14px;font-weight:700;outline:none}
+    textarea.input{min-height:80px;resize:vertical}
+
+    /* Stepper */
+    .stepper{display:grid;grid-template-columns:46px 1fr 46px;align-items:center;gap:6px;background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:5px}
+    .step-btn{height:44px;border-radius:12px;background:var(--panel2);font-size:1.5rem;font-weight:700;line-height:1}
+    .step-btn:active{background:var(--panel3)}
+    .step-val{text-align:center;font-family:var(--display);font-weight:800;font-size:1.9rem;font-variant-numeric:tabular-nums;line-height:1}
+    .stepper.sm{grid-template-columns:36px 1fr 36px;padding:4px;border-radius:13px}
+    .stepper.sm .step-btn{height:36px;border-radius:10px;font-size:1.2rem}
+    .stepper.sm .step-val{font-size:1.35rem}
+
+    .pills{display:flex;flex-wrap:wrap;gap:5px}
+    .pills span{min-width:30px;text-align:center;padding:5px 8px;border-radius:9px;background:var(--panel2);font-size:.78rem;font-weight:800;color:var(--muted)}
+
+    /* Avatars */
+    .av{--s:40px;width:var(--s);height:var(--s);flex:0 0 auto;border-radius:calc(var(--s)*.34);display:grid;place-items:center;background:var(--accent);color:var(--ink);font-family:var(--display);font-weight:800;letter-spacing:-.02em;font-size:calc(var(--s)*.38);line-height:1;box-shadow:0 0 0 2px rgba(255,255,255,.07),0 6px 16px var(--accent-glow)}
+    .av.sm{--s:28px} .av.lg{--s:60px} .av.xl{--s:80px}
+
+    /* Setup roster */
+    .roster{display:grid;gap:8px}
+    @media(min-width:760px){.roster{grid-template-columns:repeat(2,1fr)}}
+    @media(min-width:1040px){.roster{grid-template-columns:repeat(3,1fr)}}
+    .roster-row{display:flex;align-items:center;gap:10px;padding:8px;border-radius:16px;background:var(--bg2);border:1px solid var(--line);box-shadow:inset 3px 0 0 var(--accent)}
+    .roster-row input{flex:1;min-width:0;background:transparent;border:0;outline:0;font-weight:800;font-size:1rem;padding:8px 4px}
+    .av-btn{position:relative;border-radius:14px}
+    .av-btn .edit{position:absolute;right:-5px;bottom:-5px;width:19px;height:19px;border-radius:50%;background:var(--text);color:var(--ink);font-size:.62rem;display:grid;place-items:center;font-weight:900;box-shadow:0 0 0 2px var(--bg2)}
+
+    /* Picker */
+    .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:10px}
+    .swatch{aspect-ratio:1;border-radius:50%;background:var(--c);box-shadow:0 4px 12px rgba(0,0,0,.3);position:relative;display:grid;place-items:center;color:var(--ink);font-weight:900;font-size:1rem}
+    .swatch.on{box-shadow:0 0 0 3px var(--bg2),0 0 0 5px var(--c),0 6px 18px var(--c)}
+    .swatch.taken::after{content:"";position:absolute;width:6px;height:6px;border-radius:50%;background:rgba(10,14,25,.55);bottom:5px}
+    .icons{display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:8px}
+    .icon-opt{aspect-ratio:1;border-radius:14px;background:var(--panel2);font-size:1.6rem;display:grid;place-items:center;border:1px solid var(--line)}
+    .icon-opt.on{background:var(--accent-soft);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+
+    /* Round hero */
+    .round-hero{margin-top:14px;padding:16px;border-radius:26px;background:linear-gradient(145deg,#1B2342,#121933);border:1px solid var(--line2);display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;position:relative;overflow:hidden}
+    .round-hero::before{content:"";position:absolute;right:-50px;bottom:-70px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(255,201,74,.16),transparent 70%);pointer-events:none}
+    .rh-cards{display:flex;align-items:baseline;gap:8px;margin-top:6px}
+    .rh-cards b{font-family:var(--display);font-size:3.4rem;font-weight:800;line-height:.9;letter-spacing:-.04em}
+    .rh-cards span{font-weight:800;color:var(--muted);font-size:1rem}
+    .progress{height:6px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:12px;overflow:hidden}
+    .progress i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:inherit}
+    .rh-side{display:grid;gap:10px;justify-items:center;position:relative}
+    .trump{width:76px;height:96px;border-radius:13px;background:#FBF8F1;color:#141A2E;display:grid;place-items:center;align-content:center;gap:2px;box-shadow:0 10px 24px rgba(0,0,0,.35);transform:rotate(4deg)}
+    .trump .s{font-size:2.4rem;line-height:1}
+    .trump.red .s{color:#E5303F}
+    .trump.nt .s{font-family:var(--display);font-weight:800;font-size:1.6rem}
+    .trump small{font-size:.52rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#59607A}
+    .x2{height:34px;padding:0 12px;border-radius:999px;font-weight:900;font-size:.78rem;letter-spacing:.04em;background:var(--panel3);border:1px solid var(--line2);color:var(--muted);display:inline-grid;place-items:center}
+    .x2.on{background:linear-gradient(135deg,#FF4F8B,#FF8A1F);color:#fff;border-color:transparent;box-shadow:0 6px 18px rgba(255,90,110,.4)}
+    .x2-tag{display:inline-block;padding:2px 7px;border-radius:7px;background:linear-gradient(135deg,#FF4F8B,#FF8A1F);color:#fff;font-size:.66rem;font-weight:900;vertical-align:middle}
+
+    /* Score strip */
+    .strip{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    .strip::-webkit-scrollbar{display:none}
+    .schip{flex:0 0 auto;display:flex;align-items:center;gap:9px;padding:7px 12px 7px 7px;border-radius:16px;background:var(--panel);border:1px solid var(--line);max-width:190px}
+    .schip.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+    .schip .nm{display:block;font-size:.74rem;font-weight:800;max-width:115px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);text-align:left}
+    .schip .pt{display:block;font-family:var(--display);font-weight:800;font-size:1.05rem;text-align:left}
+
+    /* Player tiles */
+    .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+    @media(min-width:760px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(min-width:1040px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+    .tile{position:relative;padding:10px;border-radius:20px;background:var(--panel);border:1px solid var(--line);overflow:hidden;min-width:0}
+    .tile::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--accent)}
+    .tile.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),0 10px 30px var(--accent-soft)}
+    .tile-head{display:flex;align-items:center;gap:9px;width:100%;text-align:left;margin-bottom:10px}
+    .tile-head .who{min-width:0;flex:1}
+    .tile-head .nm{display:block;font-weight:800;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tile-head .sub{display:block;font-size:.72rem;font-weight:700;color:var(--muted)}
+    .tile-meta{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:8px;font-size:.74rem;font-weight:700;color:var(--muted)}
+    .tile-meta b{color:var(--text);font-weight:800}
+    .tile-meta b.pos{color:var(--good)} .tile-meta b.neg{color:var(--bad)} .tile-meta b.zero{color:var(--dim)}
+    .tile .note{display:block;margin-top:6px;font-size:.7rem;font-weight:700;color:var(--gold)}
+    .tile .label{display:block;margin:8px 0 6px}
+    .mm{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .mm button{min-height:52px;border-radius:13px;font-weight:800;font-size:.85rem;background:var(--bg2);border:1px solid var(--line2);color:var(--muted)}
+    .mm .yes.on{background:rgba(61,220,151,.16);border-color:var(--good);color:var(--good)}
+    .mm .no.on{background:rgba(255,92,108,.16);border-color:var(--bad);color:var(--bad)}
+    .mm button:disabled{opacity:.3}
+    .pill{padding:3px 8px;border-radius:99px;font-size:.64rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+    .pill.ok{background:rgba(61,220,151,.15);color:var(--good)}
+    .pill.bad{background:rgba(255,92,108,.15);color:var(--bad)}
+    .pill.wait{background:rgba(255,181,71,.14);color:var(--warn)}
+
+    /* Sticky action dock */
+    .dock{position:sticky;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 10px);z-index:30;margin-top:14px;padding:10px;border-radius:20px;background:rgba(29,38,64,.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line2);box-shadow:0 14px 40px rgba(0,0,0,.45);display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center}
+    .dock .tot{padding:0 8px}
+    .dock .tot b{display:block;font-family:var(--display);font-weight:800;font-size:1.6rem;line-height:1}
+    .dock .tot b small{font-size:1rem;color:var(--muted)}
+    .dock .tot span{display:block;font-size:.64rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+    .error{margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(255,92,108,.12);border:1px solid rgba(255,92,108,.4);color:#FFB3BB;font-weight:700;font-size:.88rem}
+
+    /* Result rows */
+    .rows{display:grid;gap:8px}
+    @media(min-width:760px){.rows{grid-template-columns:1fr 1fr}}
+    .row{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 10px;border-radius:18px;background:var(--bg2);border:1px solid var(--line);min-width:0}
+    .row .who{flex:1;min-width:0}
+    .row .nm{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .row .sub{font-size:.74rem;font-weight:700;color:var(--muted);margin-top:2px}
+    .big-score{font-family:var(--display);font-weight:800;font-size:1.7rem;font-variant-numeric:tabular-nums}
+    .rank{width:22px;font-family:var(--display);font-weight:800;color:var(--muted);text-align:center;flex:0 0 auto}
+    .callout{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px;padding:14px;border-radius:18px;background:linear-gradient(135deg,rgba(255,201,74,.12),rgba(255,159,28,.05));border:1px solid rgba(255,201,74,.3)}
+    .callout h3{margin:0;font-family:var(--display);font-weight:800;font-size:1.1rem}
+    .callout p{margin:3px 0 0;color:var(--muted);font-size:.84rem}
+
+    /* Bottom nav */
+    .nav{position:fixed;left:0;right:0;bottom:0;z-index:50;padding-bottom:env(safe-area-inset-bottom);background:rgba(10,14,25,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+    .nav-grid{width:min(560px,100%);margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr);height:var(--nav-h);padding:6px}
+    .nav-btn{border-radius:14px;display:grid;place-items:center;align-content:center;gap:3px;font-size:.62rem;font-weight:800;color:var(--muted);letter-spacing:.03em}
+    .nav-btn .i{font-size:1.15rem;line-height:1;height:24px;display:grid;place-items:center}
+    .nav-btn.on{color:var(--gold);background:rgba(255,201,74,.08)}
+    .nav-btn.add .i{width:30px;height:26px;border-radius:9px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:var(--ink);font-weight:900;font-size:1.2rem}
+    .nav-btn.danger{color:#FF8B97}
+
+    /* Modals */
+    .backdrop{position:fixed;inset:0;z-index:100;background:rgba(3,5,12,.74);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:flex-end;justify-content:center}
+    @media(min-width:700px){.backdrop{align-items:center;padding:20px}}
+    .sheet{width:min(1000px,100%);max-height:92dvh;display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--line2);border-radius:26px 26px 0 0;box-shadow:0 -20px 60px rgba(0,0,0,.5);animation:up .22s ease}
+    @media(min-width:700px){.sheet{border-radius:26px}}
+    .sheet.narrow{width:min(560px,100%)}
+    @keyframes up{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+    .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 16px 12px;border-bottom:1px solid var(--line)}
+    .sheet-head .l{display:flex;align-items:center;gap:12px;min-width:0}
+    .sheet-body{overflow:auto;padding:16px;-webkit-overflow-scrolling:touch}
+    .sheet-foot{padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1.5fr;gap:10px}
+    .x-btn{width:38px;height:38px;border-radius:12px;background:var(--panel2);font-size:1.3rem;font-weight:700;flex:0 0 auto}
+
+    /* Table */
+    .table-wrap{overflow:auto;border:1px solid var(--line);border-radius:16px;-webkit-overflow-scrolling:touch}
+    .sheet .table-wrap{max-height:58dvh}
+    table{border-collapse:collapse;width:100%}
+    th,td{padding:10px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+    th{position:sticky;top:0;background:var(--panel2);font-size:.68rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);z-index:1}
+    td:first-child,th:first-child{position:sticky;left:0;text-align:left;background:var(--bg2);z-index:2}
+    th:first-child{background:var(--panel2);z-index:3}
+    tr.cur td{background:#1A1E2A}
+    .th-player{display:flex;flex-direction:column;align-items:center;gap:5px}
+    .th-player span:last-child{max-width:90px;overflow:hidden;text-overflow:ellipsis}
+    .cell-sub{font-size:.7rem;color:var(--muted);font-weight:700}
+    .cell-score{font-weight:800}
+    tfoot td{font-family:var(--display);font-weight:800;font-size:1.05rem;background:var(--panel);position:sticky;bottom:0}
+    tfoot td:first-child{background:var(--panel);z-index:3}
+
+    /* Share */
+    .share-grid{display:grid;gap:10px}
+    @media(min-width:760px){.share-grid{grid-template-columns:1fr 1fr}}
+    .share-card{padding:16px;border-radius:20px;background:var(--panel);border:1px solid var(--line)}
+    .share-card h3{margin:0 0 4px;font-family:var(--display);font-weight:800;font-size:1.1rem}
+    .share-card p{margin:0 0 12px;color:var(--muted);font-size:.84rem;line-height:1.4}
+    .mini-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-top:10px}
+    .mini{display:flex;align-items:center;gap:8px;padding:6px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);font-size:.78rem;font-weight:800;text-align:left;min-width:0}
+    .mini span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .mini:disabled{opacity:.4}
+
+    /* Add rounds */
+    .ext-list{display:grid;gap:8px;margin-top:14px}
+    .ext-row{display:grid;grid-template-columns:auto 1fr 140px;gap:10px;align-items:center;padding:8px 8px 8px 10px;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
+    .ext-row .rn{font-weight:800}
+    .ext-row .rn small{display:block;color:var(--muted);font-size:.7rem;font-weight:700}
+    .ext-suit{width:30px;height:40px;border-radius:7px;background:#FBF8F1;color:#141A2E;display:grid;place-items:center;font-size:1.1rem;font-weight:800}
+    .ext-suit.red{color:#E5303F}
+    .ext-suit.nt{font-size:.7rem}
+    .quick{display:flex;gap:6px;flex-wrap:wrap}
+    .quick button{height:36px;padding:0 13px;border-radius:999px;background:var(--panel2);border:1px solid var(--line2);font-size:.78rem;font-weight:800}
+
+    /* Welcome */
+    .welcome{padding-top:calc(env(safe-area-inset-top) + 18px)}
+    .hero-card{position:relative;overflow:hidden;border-radius:30px;padding:24px 22px 26px;background:radial-gradient(ellipse at 20% 0%,#25315C,#131A33 60%,#0D1226);border:1px solid var(--line2);min-height:340px;display:flex;flex-direction:column;justify-content:space-between}
+    .hero-card::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:16px 16px;pointer-events:none;-webkit-mask-image:linear-gradient(to bottom,black,transparent);mask-image:linear-gradient(to bottom,black,transparent)}
+    .hero-card > *{position:relative;z-index:1}
+    .wordmark{margin:8px 0 0;font-family:var(--display);font-weight:800;font-size:clamp(3rem,15vw,6.5rem);line-height:.9;letter-spacing:-.05em;background:linear-gradient(180deg,#FFF6DC,#FFC94A);-webkit-background-clip:text;background-clip:text;color:transparent}
+    .tagline{margin:10px 0 0;color:var(--muted);font-weight:700;max-width:30ch;line-height:1.4}
+    .fan{position:relative;height:150px;margin-top:18px}
+    .fan .pc{position:absolute;left:50%;bottom:0;width:84px;height:120px;margin-left:-42px;border-radius:12px;background:#FBF8F1;color:#141A2E;box-shadow:0 12px 30px rgba(0,0,0,.45);transform-origin:50% 120%;display:grid;place-items:center;font-size:2.5rem}
+    .fan .pc.red{color:#E5303F}
+    .fan .pc::before{content:attr(data-r);position:absolute;top:6px;left:9px;font:800 .95rem var(--display)}
+    .fan .pc:nth-child(1){transform:rotate(-24deg)} .fan .pc:nth-child(2){transform:rotate(-8deg)}
+    .fan .pc:nth-child(3){transform:rotate(8deg)} .fan .pc:nth-child(4){transform:rotate(24deg)}
+    @media(min-width:760px){.fan{position:absolute;right:60px;bottom:30px;width:260px;margin:0}}
+
+    /* Final */
+    .podium{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:end;margin-top:22px}
+    .pod{text-align:center;display:grid;justify-items:center;gap:6px;min-width:0}
+    .pod .nm{font-weight:800;font-size:.85rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .pod .pt{font-family:var(--display);font-weight:800;font-size:1.2rem}
+    .pod .block{width:100%;border-radius:14px 14px 6px 6px;background:linear-gradient(180deg,var(--accent-soft),rgba(255,255,255,.02));border:1px solid var(--line2);border-bottom:0;display:grid;place-items:start center;padding-top:8px;font-family:var(--display);font-weight:800;font-size:1.5rem;color:var(--accent)}
+    .pod.p1 .block{height:116px} .pod.p2 .block{height:84px} .pod.p3 .block{height:62px}
+    .crown{font-size:1.6rem;line-height:1}
+
+    /* Rules */
+    .rule h3{margin:0 0 6px;font-family:var(--display);font-weight:800;font-size:1.1rem}
+    .rule p{margin:0;color:var(--muted);line-height:1.5;font-size:.92rem}
+    .rule .ri{font-size:1.5rem;margin-bottom:6px}
+
+    @media(max-width:400px){
+      .wrap{width:calc(100% - 16px)}
+      .tiles{gap:8px}
+      .tile{padding:8px;border-radius:18px}
+      .stepper{grid-template-columns:38px 1fr 38px;gap:4px}
+      .step-btn{height:40px}
+      .step-val{font-size:1.6rem}
+      .rh-cards b{font-size:2.9rem}
+      .trump{width:64px;height:82px}
+      .ext-row{grid-template-columns:auto 1fr 124px}
+      .mm button{min-height:48px;font-size:.8rem}
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /*
+    LIVE SCORE SYNC SETUP
+    ---------------------
+    This file works immediately on GitHub Pages for admin/local scorekeeping,
+    snapshot links, and copyable text summary.
+
+    For true live score updates on every phone, create a Firebase Realtime
+    Database project and paste your web config below. Then use Share > START LIVE.
+  */
+  const FIREBASE_CONFIG = {};
+
+  // Same storage key as before, so a match in progress survives the update.
+  const STORAGE_KEY = "kachuful_mobile_fixed_v2";
+  const OLD_KEYS = ["kachuful_mobile_fixed_v1", "kachuful_pro_state_v4", "kachuful_pro_state_v3", "kachuful_pro_state_v2"];
+  const MIN_PLAYERS = 3;
+  const MAX_PLAYERS = 12;
+  const MAX_ADD_ROUNDS = 30;
+  const TXT = "\uFE0E"; // force text (not emoji) style for card suits
+
+  const SUITS = [
+    { name: "Spades", icon: "\u2660" },
+    { name: "Diamonds", icon: "\u2666" },
+    { name: "Clubs", icon: "\u2663" },
+    { name: "Hearts", icon: "\u2665" }
+  ];
+  const NO_TRUMP = { name: "No Trump", icon: "NT" };
+
+  // Bright player colors, ordered so the first few defaults are clearly different.
+  const THEMES = [
+    { name: "Ruby", c: "#FF3B5C" },
+    { name: "Sky", c: "#38B6FF" },
+    { name: "Lemon", c: "#FFE03A" },
+    { name: "Mint", c: "#2EF2B0" },
+    { name: "Violet", c: "#A066FF" },
+    { name: "Tangerine", c: "#FF8A1F" },
+    { name: "Magenta", c: "#FF3DCB" },
+    { name: "Lime", c: "#B4F536" },
+    { name: "Aqua", c: "#22E3F0" },
+    { name: "Coral", c: "#FF7B6B" },
+    { name: "Cobalt", c: "#5872FF" },
+    { name: "Gold", c: "#FFBE1A" },
+    { name: "Bubblegum", c: "#FF8FD0" },
+    { name: "Emerald", c: "#1FD67F" },
+    { name: "Grape", c: "#C77DFF" },
+    { name: "Peach", c: "#FFB48A" },
+    { name: "Teal", c: "#16C6B0" },
+    { name: "Cherry", c: "#E8203A" },
+    { name: "Ice", c: "#9EE7FF" },
+    { name: "Periwinkle", c: "#8C9EFF" },
+    { name: "Flame", c: "#FF5A1F" },
+    { name: "Rose", c: "#FF6F91" },
+    { name: "Electric", c: "#0094FF" },
+    { name: "Amethyst", c: "#8B4DFF" }
+  ];
+  // Picker shows colors as a rainbow, grouped by shade.
+  const PICKER_ORDER = ["Cherry","Ruby","Rose","Coral","Flame","Tangerine","Peach","Gold","Lemon","Lime","Emerald","Mint","Teal","Aqua","Ice","Sky","Electric","Cobalt","Periwinkle","Amethyst","Violet","Grape","Magenta","Bubblegum"]
+    .map(function(n){ return THEMES.findIndex(function(t){ return t.name === n; }); });
+
+  const ICONS = ["🦁","🐯","🦊","🐼","🐨","🐸","🐙","🦄","🐧","🦉","🐢","🐝","🦋","🐬","🦖","🐳","🦩","🐲","🐵","🐻","🍉","🔥","⚡","🌙","⭐","🍀","👑","🚀","🎯","💎","🌈","🍕"];
+
+  const DEFAULT_CONFIG = {
+    playerCount: 5,
+    playerNames: ["Player 1", "Player 2", "Player 3", "Player 4", "Player 5"],
+    playerColors: [0, 1, 2, 3, 4],
+    playerIcons: [0, 1, 2, 3, 4],
+    deckCount: 1,
+    roundMode: "upDown",
+    cardsPerPlayer: 10,
+    totalRounds: 20,
+    customSequence: "10",
+    trumpMode: "with",
+    lastBidRule: true
+  };
+
+  const app = document.getElementById("app");
+  let liveRef = null;
+  let syncTimer = null;
+  let lastModal = null;
+  let lastScreen = null;
+
+  const state = {
+    screen: "welcome",
+    config: normalizeConfig(DEFAULT_CONFIG),
+    game: null,
+    pinned: null,
+    modal: null,
+    pickerIndex: null,
+    extendDraft: null,
+    editIndex: null,
+    editReturn: "result",
+    error: "",
+    viewerKind: null,
+    shareCode: generateMatchCode(),
+    sync: { enabled: false, role: null, matchCode: "", status: "Offline", error: "" }
+  };
+
+  /* ---------- helpers ---------- */
+  function esc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function(ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#039;" }[ch];
+    });
+  }
+  function clamp(value, min, max) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return min;
+    return Math.max(min, Math.min(max, Math.round(n)));
+  }
+  function range(start, end) {
+    const out = [];
+    const step = start <= end ? 1 : -1;
+    for (let v = start; step > 0 ? v <= end : v >= end; v += step) out.push(v);
+    return out;
+  }
+  function rgba(hex, a) {
+    const h = hex.replace("#", "");
+    const n = parseInt(h, 16);
+    return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+  }
+  function maxCardsFor(configOrCount, deckCount) {
+    const count = typeof configOrCount === "object" ? configOrCount.playerCount : configOrCount;
+    const decks = typeof configOrCount === "object" ? configOrCount.deckCount : deckCount;
+    return Math.max(1, Math.floor((Number(decks || 1) * 52) / Number(count || 1)));
+  }
+  function pickIndex(i, playerKey, configKey, len) {
+    let chosen = null;
+    const p = state.screen !== "setup" && state.game && state.game.players && state.game.players[i];
+    if (p && p[playerKey] != null) chosen = p[playerKey];
+    else if (state.config && Array.isArray(state.config[configKey])) chosen = state.config[configKey][i];
+    return clamp(chosen == null ? i % len : chosen, 0, len - 1);
+  }
+  function theme(i) { return THEMES[pickIndex(i, "colorIndex", "playerColors", THEMES.length)]; }
+  function iconFor(i) { return ICONS[pickIndex(i, "iconIndex", "playerIcons", ICONS.length)]; }
+  function themeStyle(i) {
+    const c = theme(i).c;
+    return "--accent:" + c + ";--accent-soft:" + rgba(c, .18) + ";--accent-glow:" + rgba(c, .35) + ";";
+  }
+  function nameFor(i) {
+    const p = state.screen !== "setup" && state.game && state.game.players && state.game.players[i];
+    if (p) return p.name;
+    return (state.config && state.config.playerNames && state.config.playerNames[i]) || "Player " + (i + 1);
+  }
+  function initials(name) {
+    const parts = String(name || "?").trim().split(/\s+/).filter(Boolean);
+    if (parts.length > 1 && /^\d+$/.test(parts[parts.length - 1])) return (parts[0][0] + parts[parts.length - 1]).toUpperCase().slice(0, 3);
+    return (parts.slice(0, 2).map(function(w){ return w[0]; }).join("") || "?").toUpperCase();
+  }
+  function avatar(i, size) {
+    return `<span class="av ${size || ""}" style="${themeStyle(i)}" aria-hidden="true">${esc(initials(nameFor(i)))}</span>`;
+  }
+  function isNoTrump(t) { return !t || t.icon === "NT" || t.name === "No Trump"; }
+  function isRed(t) { return t && (t.name === "Diamonds" || t.name === "Hearts"); }
+  function trumpFor(index) { return state.config.trumpMode === "with" ? SUITS[index % SUITS.length] : NO_TRUMP; }
+  function trumpCard(t) {
+    t = t || NO_TRUMP;
+    const nt = isNoTrump(t);
+    return `<div class="trump ${isRed(t) ? "red" : ""} ${nt ? "nt" : ""}"><span class="s">${nt ? "NT" : t.icon + TXT}</span><small>${esc(nt ? "No trump" : t.name)}</small></div>`;
+  }
+  function suitMini(t) {
+    t = t || NO_TRUMP;
+    if (isNoTrump(t)) return `<b class="zero" style="font-size:.8rem;">NT</b>`;
+    return `<span style="font-size:1.2rem;color:${isRed(t) ? "#FF5C6C" : "#E9E6DD"};">${t.icon + TXT}</span>`;
+  }
+  function modeLabel() { return state.game && state.game.scoringMode === "zero" ? "0 Scoring" : "Regular"; }
+  function formatScore(n) { return Number(n) > 0 ? "+" + n : String(n); }
+  function scoreCls(n) { return Number(n) > 0 ? "pos" : Number(n) < 0 ? "neg" : "zero"; }
+
+  /* ---------- scoring logic (unchanged) ---------- */
+  function scoreByMade(bid, made, mode, round) {
+    const tricks = Number(bid || 0);
+    if (tricks === 0 && made && mode === "zero") return 0;
+    const points = Math.max(1, tricks) * 10 * (round.doublePoints ? 2 : 1);
+    return made ? points : -points;
+  }
+  function madeValue(round, i) {
+    if (round && Array.isArray(round.made) && round.made[i] !== null && round.made[i] !== undefined) return Boolean(round.made[i]);
+    if (round && round.status === "completed" && Array.isArray(round.actual)) return Number(round.actual[i] || 0) === Number(round.bids[i] || 0);
+    return null;
+  }
+  // Bit t is set when the players processed so far can take exactly t tricks.
+  function fitsRound(round, marks) {
+    const target = 1n << BigInt(round.cards);
+    const mask = (target << 1n) - 1n;
+    let totals = 1n;
+    for (let i = 0; i < round.bids.length; i++) {
+      const bid = Number(round.bids[i]);
+      if (marks[i] === true) {
+        totals = (totals << BigInt(bid)) & mask;
+      } else {
+        let next = 0n;
+        for (let tricks = 0; tricks <= round.cards; tricks++) {
+          if (marks[i] !== false || tricks !== bid) next |= totals << BigInt(tricks);
+        }
+        totals = next & mask;
+      }
+      if (!totals) return false;
+    }
+    return Boolean(totals & target);
+  }
+  function roundChoices(round) {
+    const marks = round.bids.map(function(_, i){ return round.made && round.made[i] != null ? round.made[i] : null; });
+    return marks.map(function(manual, i){
+      const candidate = marks.slice();
+      candidate[i] = true;
+      const yes = fitsRound(round, candidate);
+      candidate[i] = false;
+      const no = fitsRound(round, candidate);
+      const forced = manual === null && yes !== no;
+      return { yes: yes, no: no, forced: forced, value: forced ? yes : manual };
+    });
+  }
+  function editRound() {
+    if (!state.editDraft) {
+      const original = state.game.rounds[state.editIndex != null ? state.editIndex : state.game.currentIndex];
+      state.editDraft = JSON.parse(JSON.stringify(original));
+      state.editDraft.made = (original.inputMarks && original.inputMarks.slice()) || original.bids.map(function(_, i){ return madeValue(original, i); });
+    }
+    return state.editDraft;
+  }
+  function madeLabel(round, i) {
+    const made = madeValue(round, i);
+    if (made === null) return "-";
+    return made ? "Made" : "Missed";
+  }
+  function madeShort(round, i) {
+    const made = madeValue(round, i);
+    if (made === null) return "-";
+    return made ? "Yes" : "No";
+  }
+  function isBlockedBidTotal(total, cards) { return Number(total || 0) === Number(cards || 0); }
+  function defaultNames(count) { return Array.from({ length: count }, function(_, i){ return "Player " + (i + 1); }); }
+  function sanitizeCode(code) { return String(code || "").toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 18); }
+  function generateMatchCode() {
+    const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let code = "KACHU-";
+    for (let i = 0; i < 4; i++) code += letters[Math.floor(Math.random() * letters.length)];
+    return code;
+  }
+  function fillUnique(list, count, len) {
+    const out = list.slice(0, count).map(function(v, i){ return clamp(v == null ? i % len : v, 0, len - 1); });
+    while (out.length < count) {
+      let pick = 0;
+      for (let k = 0; k < len; k++) { if (out.indexOf(k) === -1) { pick = k; break; } pick = out.length % len; }
+      out.push(pick);
+    }
+    return out;
+  }
+
+  function normalizeConfig(raw) {
+    raw = raw || {};
+    const playerCount = clamp(raw.playerCount || DEFAULT_CONFIG.playerCount, MIN_PLAYERS, MAX_PLAYERS);
+    const deckCount = Number(raw.deckCount) === 2 ? 2 : 1;
+    const maxAllowed = maxCardsFor(playerCount, deckCount);
+    const names = Array.isArray(raw.playerNames) ? raw.playerNames.slice() : defaultNames(playerCount);
+    while (names.length < playerCount) names.push("Player " + (names.length + 1));
+    const modeOk = ["upDown", "downUp", "custom"].includes(raw.roundMode);
+    return {
+      scoringMode: raw.scoringMode === "zero" ? "zero" : "regular",
+      playerCount: playerCount,
+      playerNames: names.slice(0, playerCount),
+      playerColors: fillUnique(Array.isArray(raw.playerColors) ? raw.playerColors : [], playerCount, THEMES.length),
+      playerIcons: fillUnique(Array.isArray(raw.playerIcons) ? raw.playerIcons : [], playerCount, ICONS.length),
+      deckCount: deckCount,
+      roundMode: modeOk ? raw.roundMode : DEFAULT_CONFIG.roundMode,
+      cardsPerPlayer: maxAllowed,
+      totalRounds: clamp(raw.totalRounds || DEFAULT_CONFIG.totalRounds, 1, 300),
+      customSequence: String(raw.customSequence || DEFAULT_CONFIG.customSequence),
+      trumpMode: raw.trumpMode === "none" ? "none" : "with",
+      lastBidRule: true
+    };
+  }
+
+  function parseCustomSequence(text, maxAllowed) {
+    const out = [];
+    String(text || "").split(/[\s,]+/).filter(Boolean).forEach(function(token){
+      const rangeMatch = token.match(/^(\d+)\s*-\s*(\d+)$/);
+      if (rangeMatch) {
+        range(Number(rangeMatch[1]), Number(rangeMatch[2])).forEach(function(v){ if (v >= 1 && v <= maxAllowed) out.push(v); });
+      } else {
+        const v = Number(token);
+        if (Number.isFinite(v) && v >= 1 && v <= maxAllowed) out.push(Math.round(v));
+      }
+    });
+    return out;
+  }
+  function buildSequence(config) {
+    config = normalizeConfig(config);
+    const max = config.cardsPerPlayer;
+    let base;
+    if (config.roundMode === "upDown") base = range(1, max).concat(range(max, 1));
+    else if (config.roundMode === "downUp") base = range(max, 1).concat(range(1, max));
+    else base = parseCustomSequence(config.customSequence, maxCardsFor(config));
+    if (!base.length) base = [max];
+    return Array.from({ length: config.totalRounds }, function(_, i){ return base[i % base.length]; });
+  }
+
+  function recalcGame(game) {
+    if (!game) return game;
+    const players = game.players.map(function(p, i){
+      return Object.assign({}, p, {
+        colorIndex: p.colorIndex != null ? p.colorIndex : (state.config.playerColors && state.config.playerColors[i] != null ? state.config.playerColors[i] : i),
+        iconIndex: p.iconIndex != null ? p.iconIndex : (state.config.playerIcons && state.config.playerIcons[i] != null ? state.config.playerIcons[i] : i % ICONS.length),
+        totalScore: 0
+      });
+    });
+    const rounds = game.rounds.map(function(r){
+      const round = Object.assign({}, r);
+      if (round.status === "completed") {
+        round.scores = round.bids.map(function(bid, i){ return scoreByMade(bid, madeValue(round, i), game.scoringMode, round); });
+        round.scores.forEach(function(score, i){ players[i].totalScore += score; });
+      } else {
+        round.scores = Array(players.length).fill(0);
+      }
+      return round;
+    });
+    const finished = Boolean(game.isFinished || game.endedEarly) || (rounds.length > 0 && rounds.every(function(r){ return r.status === "completed"; }));
+    return Object.assign({}, game, { players: players, rounds: rounds, isFinished: finished });
+  }
+
+  function standings(players) { return (players || []).slice().sort(function(a,b){ return b.totalScore - a.totalScore; }); }
+  function completedCount(game) { return game && game.rounds ? game.rounds.filter(function(r){ return r.status === "completed"; }).length : 0; }
+  function currentRound() { return state.game && state.game.rounds ? state.game.rounds[state.game.currentIndex] : null; }
+  function currentScreenForGame() {
+    if (!state.game) return "welcome";
+    if (state.game.isFinished) return "final";
+    const r = currentRound();
+    if (!r) return "welcome";
+    if (r.status === "bidding") return "bidding";
+    if (r.status === "playing") return "scoring";
+    return "result";
+  }
+  function updateGame(nextGame) { state.game = recalcGame(nextGame); }
+
+  /* ---------- storage + sharing ---------- */
+  function saveLocal() {
+    if (state.viewerKind) return;
+    if (state.game) localStorage.setItem(STORAGE_KEY, JSON.stringify({ screen: state.screen, config: state.config, game: state.game }));
+  }
+  function clearLocal() {
+    localStorage.removeItem(STORAGE_KEY);
+    OLD_KEYS.forEach(function(k){ localStorage.removeItem(k); });
+  }
+  function encodeSnapshot(obj) {
+    const json = JSON.stringify(obj);
+    if (window.TextEncoder) {
+      const bytes = new TextEncoder().encode(json);
+      let binary = "";
+      bytes.forEach(function(b){ binary += String.fromCharCode(b); });
+      return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+    }
+    return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  }
+  function decodeSnapshot(value) {
+    let input = String(value || "").replace(/-/g, "+").replace(/_/g, "/");
+    input += "=".repeat((4 - input.length % 4) % 4);
+    const binary = atob(input);
+    if (window.TextDecoder) {
+      const bytes = Uint8Array.from(binary, function(ch){ return ch.charCodeAt(0); });
+      return JSON.parse(new TextDecoder().decode(bytes));
+    }
+    return JSON.parse(decodeURIComponent(escape(binary)));
+  }
+  function baseUrl() { return window.location.origin + window.location.pathname; }
+  function snapshotPayload() { return { type: "kachuful-snapshot", version: 2, generatedAt: Date.now(), config: state.config, game: state.game }; }
+  function snapshotLink(playerId) { return baseUrl() + "?view=" + encodeSnapshot(snapshotPayload()) + (playerId != null ? "&player=" + playerId : ""); }
+  function liveLink(code, playerId) { return baseUrl() + "?match=" + encodeURIComponent(sanitizeCode(code)) + (playerId != null ? "&player=" + playerId : ""); }
+  function copyText(text, label) {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function(){ alert((label || "Text") + " copied."); }).catch(function(){ window.prompt("Copy this:", text); });
+    } else {
+      window.prompt("Copy this:", text);
+    }
+  }
+
+  function firebaseConfigured() { return Boolean(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL && FIREBASE_CONFIG.projectId); }
+  function getDb() {
+    if (!firebaseConfigured()) throw new Error("Firebase config is missing in this HTML file.");
+    if (!window.firebase) throw new Error("Firebase SDK did not load.");
+    if (!window.firebase.apps.length) window.firebase.initializeApp(FIREBASE_CONFIG);
+    return window.firebase.database();
+  }
+  function stopLiveListener() { if (liveRef) { liveRef.off(); liveRef = null; } }
+  function listenLive(code) {
+    stopLiveListener();
+    if (!firebaseConfigured()) {
+      state.sync.status = "Firebase not configured";
+      state.sync.error = "Live links need Firebase config in this HTML file.";
+      render();
+      return;
+    }
+    try {
+      const db = getDb();
+      liveRef = db.ref("kachufulMatches/" + sanitizeCode(code));
+      state.sync.status = "Listening for live scores";
+      liveRef.on("value", function(snap){
+        const data = snap.val();
+        if (!data || !data.game) { state.sync.status = "Waiting for admin"; render(); return; }
+        state.config = normalizeConfig(data.config || DEFAULT_CONFIG);
+        state.game = recalcGame(data.game);
+        state.screen = "viewer";
+        state.viewerKind = "live";
+        state.sync.status = "Live " + new Date(data.updatedAt || Date.now()).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        state.sync.error = "";
+        render();
+      }, function(error){
+        state.sync.status = "Live error";
+        state.sync.error = error.message;
+        render();
+      });
+    } catch (error) {
+      state.sync.status = "Live error";
+      state.sync.error = error.message;
+      render();
+    }
+  }
+  function scheduleLiveSync() {
+    if (!(state.sync.enabled && state.sync.role === "admin" && state.sync.matchCode && state.game)) return;
+    if (!firebaseConfigured()) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(function(){
+      try {
+        const db = getDb();
+        db.ref("kachufulMatches/" + sanitizeCode(state.sync.matchCode)).set({ game: state.game, config: state.config, updatedAt: Date.now() })
+          .then(function(){ state.sync.status = "Synced " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); render(); })
+          .catch(function(error){ state.sync.status = "Sync failed"; state.sync.error = error.message; render(); });
+      } catch (error) {
+        state.sync.status = "Sync failed";
+        state.sync.error = error.message;
+        render();
+      }
+    }, 250);
+  }
+  function commit() { saveLocal(); scheduleLiveSync(); render(); }
+
+  /* ---------- shared UI pieces ---------- */
+  function topbar(right) {
+    const brandInner = `<span class="brand-mark">${"\u2660" + TXT}</span>Kachuful`;
+    const brand = state.viewerKind ? `<div class="brand">${brandInner}</div>` : `<button class="brand" data-screen="welcome" aria-label="Home">${brandInner}</button>`;
+    return `<header class="topbar"><div class="wrap topbar-row">${brand}<div class="top-actions">${right || ""}</div></div></header>`;
+  }
+  function stepper(action, value, extra, small) {
+    return `<div class="stepper ${small ? "sm" : ""}"><button class="step-btn" data-action="${action}" ${extra} data-delta="-1" aria-label="Decrease">−</button><div class="step-val">${value}</div><button class="step-btn" data-action="${action}" ${extra} data-delta="1" aria-label="Increase">+</button></div>`;
+  }
+  function roundHero(stage) {
+    const r = currentRound();
+    if (!r) return "";
+    const total = state.game.rounds.length;
+    const done = completedCount(state.game);
+    const canToggle = !state.viewerKind && ["bidding", "scoring"].includes(state.screen);
+    const x2 = canToggle
+      ? `<button class="x2 ${r.doublePoints ? "on" : ""}" data-action="double-round" aria-pressed="${Boolean(r.doublePoints)}" aria-label="Double points for this round">2X ${r.doublePoints ? "ON" : "OFF"}</button>`
+      : (r.doublePoints ? `<span class="x2 on">2X</span>` : "");
+    return `<section class="round-hero">
+      <div style="position:relative;min-width:0;">
+        <p class="kicker">${esc(stage)} · Round ${r.num} of ${total}</p>
+        <div class="rh-cards"><b>${r.cards}</b><span>${r.cards === 1 ? "card" : "cards"}</span></div>
+        <p class="kicker" style="margin-top:8px;letter-spacing:.08em;">${modeLabel()}${r.doublePoints ? ' · <span style="color:#FF8FA3;">Double points</span>' : ""}</p>
+        <div class="progress"><i style="width:${Math.round(done / total * 100)}%"></i></div>
+      </div>
+      <div class="rh-side">${trumpCard(r.trump)}${x2}</div>
+    </section>`;
+  }
+  function scoreStrip(sorted) {
+    if (!state.game) return "";
+    const list = sorted ? standings(state.game.players) : state.game.players;
+    const top = Math.max.apply(null, state.game.players.map(function(p){ return p.totalScore; }));
+    const showCrown = completedCount(state.game) > 0;
+    return `<div class="strip">${list.map(function(p){
+      const i = p.id != null ? p.id : state.game.players.indexOf(p);
+      return `<button class="schip ${state.pinned === i ? "on" : ""}" style="${themeStyle(i)}" data-action="toggle-pin" data-index="${i}">${avatar(i, "sm")}<span><span class="nm">${showCrown && p.totalScore === top ? "👑 " : ""}${esc(p.name)}</span><span class="pt ${scoreCls(p.totalScore)}">${p.totalScore}</span></span></button>`;
+    }).join("")}</div>`;
+  }
+  function rankRow(p, i, sub) {
+    return `<div class="row" style="${themeStyle(p.id)}"><span class="rank">${i + 1}</span>${avatar(p.id)}<div class="who"><div class="nm">${esc(p.name)}</div><div class="sub">${sub || ""}</div></div><div class="big-score ${scoreCls(p.totalScore)}">${p.totalScore}</div></div>`;
+  }
+  function errorBox() { return state.error ? `<div class="error">${esc(state.error)}</div>` : ""; }
+
+  /* ---------- screens ---------- */
+  function welcomeScreen() {
+    const g = state.game;
+    const cards = [["A", SUITS[0]], ["K", SUITS[3]], ["Q", SUITS[2]], ["J", SUITS[1]]].map(function(x){
+      return `<div class="pc ${isRed(x[1]) ? "red" : ""}" data-r="${x[0]}">${x[1].icon + TXT}</div>`;
+    }).join("");
+    const resume = g ? `<section class="panel">
+        <div class="sec-head"><div><p class="kicker">${g.isFinished ? "Finished match" : "Match in progress"}</p><h2 class="h-title">${g.isFinished ? "Final scores" : "Round " + (g.currentIndex + 1) + " of " + g.rounds.length}</h2></div><strong style="color:var(--muted);">${completedCount(g)}/${g.rounds.length}</strong></div>
+        ${scoreStrip(true)}
+        <button class="btn btn-gold btn-full" data-action="go-current" style="margin-top:10px;">${g.isFinished ? "View leaderboard" : "Continue match"} →</button>
+      </section>` : "";
+    return `<main class="page no-nav welcome"><div class="wrap stack">
+      <section class="hero-card">
+        <div><p class="kicker">Card game scorekeeper</p><h1 class="wordmark">Kachuful</h1><p class="tagline">Bids, tricks and 2X rounds, scored for the whole table.</p></div>
+        <div class="fan" aria-hidden="true">${cards}</div>
+      </section>
+      ${resume}
+      <button class="btn ${g ? "btn-soft" : "btn-gold"} btn-full" data-screen="setup" style="min-height:58px;font-size:1.05rem;">New match</button>
+      <button class="btn btn-ghost btn-full" data-screen="rules">How to play</button>
+    </div></main>`;
+  }
+
+  function setupScreen() {
+    const c = normalizeConfig(state.config);
+    state.config = c;
+    const seq = buildSequence(c);
+    const preview = seq.slice(0, 30).map(function(n){ return `<span>${n}</span>`; }).join("") + (seq.length > 30 ? `<span>+${seq.length - 30}</span>` : "");
+    const seg = function(action, value, label, sub) {
+      const current = action === "select-decks" ? String(c.deckCount) : action === "select-trump" ? c.trumpMode : action === "select-round-mode" ? c.roundMode : c.scoringMode;
+      return `<button class="${current === String(value) ? "on" : ""}" aria-pressed="${current === String(value)}" data-action="${action}" data-value="${value}">${label}${sub ? `<small>${sub}</small>` : ""}</button>`;
+    };
+    return `${topbar(`<button class="chip-btn" data-screen="rules">Rules</button>`)}
+    <main class="page no-nav"><div class="wrap" style="padding-top:18px;">
+      <p class="kicker">New match</p><h1 class="h-title" style="font-size:2rem;">Set up the table</h1>
+      <div class="grid-2" style="margin-top:14px;">
+        <section class="panel stack">
+          <div class="field"><span class="label">Players</span>${stepper("setup-step", c.playerCount, 'data-field="playerCount"')}</div>
+          <div class="field"><span class="label">Decks</span><div class="seg">${seg("select-decks", 1, "1 deck", "52 cards")}${seg("select-decks", 2, "2 decks", "104 cards")}</div></div>
+          <div class="field"><span class="label">Trump</span><div class="seg">${seg("select-trump", "with", "With trump", "♠ ♦ ♣ ♥ rotate")}${seg("select-trump", "none", "No trump", "Every round")}</div></div>
+          <div class="field"><span class="label">Scoring</span><div class="seg">${seg("scoring-mode", "regular", "Regular", "Made zero = +10")}${seg("scoring-mode", "zero", "0 Scoring", "Made zero = 0")}</div>
+            <p class="help">Other bids earn 10 per trick bid. A missed bid loses the same amount (a missed zero loses 10).</p></div>
+        </section>
+        <section class="panel stack">
+          <div class="field"><span class="label">Round pattern</span><div class="seg" style="--n:3;">${seg("select-round-mode", "upDown", "1 → Max")}${seg("select-round-mode", "downUp", "Max → 1")}${seg("select-round-mode", "custom", "Custom")}</div></div>
+          <div class="field" style="display:${c.roundMode === "custom" ? "grid" : "none"};"><span class="label">Custom sequence</span><textarea class="input" data-input="customSequence" placeholder="Example: 10 or 1-10,10-1">${esc(c.customSequence)}</textarea></div>
+          <div class="field"><span class="label">Total rounds</span>${stepper("setup-step", c.totalRounds, 'data-field="totalRounds"')}</div>
+          <div class="field"><span class="label">Cards per round · max ${c.cardsPerPlayer} each</span><div class="pills">${preview}</div>
+            <p class="help">You can add more rounds any time during the match.</p></div>
+        </section>
+      </div>
+      <section class="panel" style="margin-top:12px;">
+        <div class="sec-head"><div><p class="kicker">Players</p><h2 class="h-title">Names and colors</h2></div><span class="help" style="margin:0;">Tap a circle to change color</span></div>
+        <div class="roster">${c.playerNames.map(function(name, i){
+          return `<div class="roster-row" style="${themeStyle(i)}"><button class="av-btn" data-action="open-picker" data-index="${i}" aria-label="Change color for ${esc(name)}">${avatar(i)}<span class="edit">${"\u270E" + TXT}</span></button><input data-input="playerName" data-index="${i}" value="${esc(name)}" placeholder="Player ${i + 1}" autocomplete="off" maxlength="20"></div>`;
+        }).join("")}</div>
+      </section>
+      <div style="position:sticky;bottom:calc(12px + env(safe-area-inset-bottom));margin-top:14px;z-index:5;">
+        <button class="btn btn-gold btn-full" data-action="start-match" style="min-height:58px;font-size:1.05rem;box-shadow:0 14px 40px rgba(0,0,0,.55);">Start match · ${seq.length} rounds</button>
+      </div>
+    </div></main>`;
+  }
+
+  function playerTile(player, i, kind, choice) {
+    const r = kind === "edit" ? editRound() : currentRound();
+    const bid = r.bids[i] || 0;
+    const head = `<button class="tile-head" data-action="toggle-pin" data-index="${i}">${avatar(i)}<span class="who"><span class="nm">${esc(player.name)}</span><span class="sub">${player.totalScore} pts</span></span></button>`;
+    let body = "";
+    const mm = function(action, yesLabel, noLabel) {
+      const made = choice.value;
+      return `<div class="mm"><button class="yes ${made === true ? "on" : ""}" data-action="${action}" data-index="${i}" data-made="true" ${choice.yes || made === true && !choice.forced ? "" : "disabled"}>${yesLabel}</button><button class="no ${made === false ? "on" : ""}" data-action="${action}" data-index="${i}" data-made="false" ${choice.no || made === false && !choice.forced ? "" : "disabled"}>${noLabel}</button></div>`;
+    };
+    if (kind === "bid") {
+      body = `${stepper("step-bid", bid, `data-index="${i}"`)}
+        <div class="tile-meta"><span>If made</span><b class="pos">${formatScore(scoreByMade(bid, true, state.game.scoringMode, r))}</b></div>`;
+    } else if (kind === "actual") {
+      const made = choice.value;
+      const projected = made === null ? 0 : scoreByMade(bid, made, state.game.scoringMode, r);
+      body = `${mm("set-made", "✓ Made", "✕ Missed")}
+        <div class="tile-meta"><span>Bid <b>${bid}</b></span><span class="pill ${made === true ? "ok" : made === false ? "bad" : "wait"}">${made === null ? "Choose" : made ? "Exact" : "Miss"}</span></div>
+        <div class="tile-meta"><span>Round score</span><b class="${made === null ? "zero" : scoreCls(projected)}">${made === null ? "–" : formatScore(projected)}</b></div>`;
+    } else if (kind === "edit") {
+      const made = choice.value;
+      const projected = made === null ? 0 : scoreByMade(bid, made, state.game.scoringMode, r);
+      body = `<span class="label">Bid</span>${stepper("step-edit-bid", bid, `data-index="${i}"`, true)}
+        <span class="label">Made bid?</span>${mm("set-edit-made", "Yes", "No")}
+        <div class="tile-meta"><span>Corrected score</span><b class="${made === null ? "zero" : scoreCls(projected)}">${made === null ? "–" : formatScore(projected)}</b></div>`;
+    }
+    return `<article class="tile ${state.pinned === i ? "on" : ""}" style="${themeStyle(i)}">${head}${body}${choice && choice.forced ? '<small class="note">Set by trick count</small>' : ""}</article>`;
+  }
+
+  function biddingScreen() {
+    const r = currentRound();
+    if (!r) return welcomeScreen();
+    const total = r.bids.reduce(function(a,b){ return a + Number(b || 0); }, 0);
+    const blocked = isBlockedBidTotal(total, r.cards);
+    const statusClass = blocked ? "neg" : total > r.cards ? "warn-t" : "pos";
+    return `${topbar(`<button class="chip-btn" data-screen="rules">Rules</button>`)}<main class="page"><div class="wrap">
+      ${roundHero("Bidding")}${scoreStrip()}
+      <div class="tiles">${state.game.players.map(function(p,i){ return playerTile(p, i, "bid"); }).join("")}</div>
+      ${errorBox()}
+      <div class="dock"><div class="tot"><b class="${statusClass}">${total}<small>/${r.cards}</small></b><span>${blocked ? "Can't equal cards" : total > r.cards ? "Over bid" : "Under bid"}</span></div>
+        <button class="btn ${blocked ? "btn-danger" : "btn-gold"}" data-action="start-round">${blocked ? "Fix bids" : "Start round →"}</button></div>
+    </div></main>${bottomNav()}`;
+  }
+
+  function scoringScreen() {
+    const r = currentRound();
+    if (!r) return welcomeScreen();
+    const choices = roundChoices(r);
+    const marked = choices.filter(function(c){ return c.value !== null; }).length;
+    const allMarked = marked === state.game.players.length;
+    return `${topbar(`<button class="chip-btn" data-screen="rules">Rules</button>`)}<main class="page"><div class="wrap">
+      ${roundHero("Scoring")}${scoreStrip()}
+      <div class="tiles">${state.game.players.map(function(p,i){ return playerTile(p, i, "actual", choices[i]); }).join("")}</div>
+      ${errorBox()}
+      <div class="dock"><div class="tot"><b class="${allMarked ? "pos" : "warn-t"}">${marked}<small>/${state.game.players.length}</small></b><span>Marked</span></div>
+        <button class="btn btn-gold" data-action="finalize-round">Finalize score →</button></div>
+    </div></main>${bottomNav()}`;
+  }
+
+  function resultScreen() {
+    const r = currentRound();
+    if (!r) return welcomeScreen();
+    const last = state.game.isFinished;
+    return `${topbar(`<button class="chip-btn" data-screen="rules">Rules</button>`)}<main class="page"><div class="wrap">
+      ${roundHero("Result")}${scoreStrip()}
+      <section class="panel" style="margin-top:12px;">
+        <div class="sec-head"><div><p class="kicker">Round ${r.num} complete</p><h2 class="h-title">Round scores</h2></div><button class="btn btn-soft btn-sm" data-action="edit-round" data-index="${state.game.currentIndex}">Edit round</button></div>
+        <div class="rows">${state.game.players.map(function(p,i){
+          return `<div class="row" style="${themeStyle(i)}">${avatar(i)}<div class="who"><div class="nm">${esc(p.name)}</div><div class="sub">Bid ${r.bids[i]} · ${madeLabel(r, i)} · Total ${p.totalScore}</div></div><div class="big-score ${scoreCls(r.scores[i])}">${formatScore(r.scores[i])}</div></div>`;
+        }).join("")}</div>
+      </section>
+      ${last ? `<div class="callout"><div style="flex:1;min-width:200px;"><h3>That was the last round</h3><p>Want to keep playing? Add more rounds and the scores carry on.</p></div><button class="btn btn-soft" data-action="open-extend">+ Add rounds</button></div>` : ""}
+      <div class="btn-row" style="margin-top:12px;">
+        ${last ? "" : `<button class="btn btn-soft" data-action="open-extend">+ Add rounds</button>`}
+        <button class="btn btn-gold" data-action="next-round">${last ? "See leaderboard" : "Next round"} →</button>
+      </div>
+    </div></main>${bottomNav()}`;
+  }
+
+  function editScreen() {
+    const idx = state.editIndex == null ? state.game.currentIndex : state.editIndex;
+    const r = editRound();
+    if (!r) return resultScreen();
+    const choices = roundChoices(r);
+    const originalIndex = state.game.currentIndex;
+    state.game.currentIndex = idx;
+    const bidTotal = r.bids.reduce(function(a,b){ return a + Number(b || 0); }, 0);
+    const bidBlocked = isBlockedBidTotal(bidTotal, r.cards);
+    const markedN = choices.filter(function(c){ return c.value !== null; }).length;
+    const html = `${topbar("")}<main class="page"><div class="wrap">
+      ${roundHero("Editing")}
+      <section class="panel" style="margin-top:12px;">
+        <div class="sec-head"><div><p class="kicker">Correction</p><h2 class="h-title">Change bids or results</h2></div>
+          <div style="display:grid;gap:3px;text-align:right;font-weight:800;font-size:.85rem;"><span class="${markedN === choices.length ? "pos" : "warn-t"}">${markedN}/${choices.length} marked</span><span class="${bidBlocked ? "neg" : "pos"}">Bids ${bidTotal}/${r.cards}</span></div></div>
+        <div class="tiles" style="margin-top:0;">${state.game.players.map(function(p,i){ return playerTile(p, i, "edit", choices[i]); }).join("")}</div>
+        ${errorBox()}
+        <div class="btn-row" style="margin-top:12px;"><button class="btn btn-soft" data-action="cancel-edit">Cancel</button><button class="btn btn-gold" data-action="save-edit">Save correction</button></div>
+      </section>
+    </div></main>${bottomNav()}`;
+    state.game.currentIndex = originalIndex;
+    return html;
+  }
+
+  function finalScreen() {
+    const ranked = standings(state.game.players);
+    const tie = ranked[1] && ranked[1].totalScore === ranked[0].totalScore;
+    const pods = [[ranked[1], 2], [ranked[0], 1], [ranked[2], 3]].filter(function(x){ return x[0]; }).map(function(x){
+      const p = x[0], rank = x[1];
+      return `<div class="pod p${rank}" style="${themeStyle(p.id)}">${rank === 1 ? '<span class="crown">👑</span>' : ""}${avatar(p.id, rank === 1 ? "xl" : "lg")}<span class="nm">${esc(p.name)}</span><span class="pt ${scoreCls(p.totalScore)}">${p.totalScore}</span><div class="block">${rank}</div></div>`;
+    }).join("");
+    const places = ["First place", "Second place", "Third place"];
+    return `${topbar("")}<main class="page no-nav"><div class="wrap stack" style="padding-top:16px;">
+      <section class="hero-card" style="min-height:0;text-align:center;">
+        <div><p class="kicker">${state.game.endedEarly ? "Ended early" : "Final leaderboard"} · ${completedCount(state.game)}/${state.game.rounds.length} rounds</p>
+        <h1 class="wordmark" style="font-size:clamp(2.2rem,10vw,4.4rem);">${tie ? "It's a tie!" : esc(ranked[0].name) + " wins"}</h1>
+        <div class="podium">${pods}</div></div>
+      </section>
+      <section class="panel"><div class="sec-head"><h2 class="h-title">Final standings</h2></div>
+        <div class="rows">${ranked.map(function(p, i){ return rankRow(p, i, places[i] || "Final standing"); }).join("")}</div></section>
+      <div class="callout" style="margin-top:0;"><div style="flex:1;min-width:200px;"><h3>Not done yet?</h3><p>Add more rounds and keep playing. Scores carry over.</p></div><button class="btn btn-gold" data-action="open-extend">+ Add rounds</button></div>
+      <div class="btn-row"><button class="btn btn-soft" data-action="open-summary">Summary</button><button class="btn btn-soft" data-action="open-share">Share</button><button class="btn btn-ghost" data-action="new-match">New match</button></div>
+    </div></main>`;
+  }
+
+  function rulesScreen() {
+    const back = state.game ? `<button class="chip-btn" data-action="go-current">← Back to match</button>` : "";
+    const rules = [
+      ["🔁", "Round patterns", "1 → Max goes 1, 2, 3 … max, then back down. Max → 1 goes the other way. Custom accepts numbers and ranges like 10 or 1-10,10-1. The pattern repeats if the match is longer."],
+      ["🃏", "Cards and decks", "3 to 12 players. Cards per player are worked out from the number of players and decks. Leftover cards stay out. Example: 5 players with 1 deck can play up to 10 cards each."],
+      ["🚫", "Bid rule", "Total bids cannot equal the cards in the round, so at least one player must miss. In a 4-card round, 4/4 is not allowed; 3/4 or 5/4 is fine."],
+      ["♠", "Trump", "With trump rotates Spades, Diamonds, Clubs, Hearts. No trump plays every round without one."],
+      ["🎯", "Scoring", "Mark each player Made or Missed. Bids of 1+ earn or lose 10 per trick bid. A made zero earns 10 in Regular or 0 in 0 Scoring. A missed zero costs 10 in both."],
+      ["⚡", "2X rounds", "Tap 2X during bidding or scoring to double that round. Made bids gain double, missed bids lose double."],
+      ["➕", "Add rounds", "Tap + Rounds in the bottom bar, or Add rounds after the last round or on the leaderboard. Pick how many rounds and the cards for each. Trump keeps rotating."],
+      ["✏️", "Fix mistakes", "Use Edit on the Result screen or in Summary to correct bids and results. Totals update automatically."],
+      ["📱", "Phone score view", "Snapshot links work right away. True live updates need Firebase Realtime Database config pasted into this file."],
+      ["🏁", "Finish early", "Tap Finish in the bottom bar to stop and show the leaderboard. No scores are deleted."]
+    ];
+    return `${topbar(back)}<main class="page no-nav"><div class="wrap" style="padding-top:18px;">
+      <p class="kicker">Quick guide</p><h1 class="h-title" style="font-size:2rem;">How to play</h1>
+      <div class="grid-2" style="margin-top:14px;">${rules.map(function(x){ return `<section class="panel rule"><div class="ri">${x[0]}</div><h3>${esc(x[1])}</h3><p>${esc(x[2])}</p></section>`; }).join("")}</div>
+    </div></main>`;
+  }
+
+  function summaryTable(withEdit) {
+    const g = state.game;
+    const head = `<tr><th>Round</th><th>Cards</th><th>Trump</th>${g.players.map(function(p, i){ return `<th><div class="th-player">${avatar(i, "sm")}<span>${esc(p.name)}</span></div></th>`; }).join("")}${withEdit ? "<th></th>" : ""}</tr>`;
+    const body = g.rounds.map(function(r, idx){
+      const cells = g.players.map(function(p, i){
+        return r.status === "completed"
+          ? `<td><div class="cell-sub">${r.bids[i]} · ${madeShort(r, i)}</div><div class="cell-score ${scoreCls(r.scores[i])}">${formatScore(r.scores[i])}</div></td>`
+          : `<td class="zero">–</td>`;
+      }).join("");
+      const edit = withEdit ? `<td>${r.status === "completed" ? `<button class="btn btn-soft btn-sm" data-action="edit-round" data-index="${idx}">Edit</button>` : ""}</td>` : "";
+      return `<tr class="${idx === g.currentIndex && !g.isFinished ? "cur" : ""}"><td><b>R${r.num}</b>${r.doublePoints ? ' <span class="x2-tag">2X</span>' : ""}</td><td>${r.cards}</td><td>${suitMini(r.trump)}</td>${cells}${edit}</tr>`;
+    }).join("");
+    const foot = `<tr><td>Total</td><td></td><td></td>${g.players.map(function(p){ return `<td class="${scoreCls(p.totalScore)}">${p.totalScore}</td>`; }).join("")}${withEdit ? "<td></td>" : ""}</tr>`;
+    return `<div class="table-wrap"><table><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table></div>`;
+  }
+
+  function viewerScreen() {
+    if (!state.game) {
+      return `${topbar("")}<main class="page no-nav"><div class="wrap" style="display:grid;place-items:center;min-height:70vh;"><section class="panel" style="max-width:480px;text-align:center;"><h1 class="h-title">Waiting for scores</h1><p class="help">${esc(state.sync.error || state.sync.status || "This viewer link has no match data yet.")}</p></section></div></main>`;
+    }
+    const pinned = state.pinned != null ? state.game.players[state.pinned] : null;
+    const ranked = standings(state.game.players);
+    return `${topbar(`<span class="chip-btn">${state.viewerKind === "live" ? "● " + esc(state.sync.status) : "Snapshot"}</span>`)}<main class="page no-nav"><div class="wrap">
+      ${roundHero(state.viewerKind === "live" ? "Live" : "Snapshot")}${scoreStrip()}
+      ${pinned ? `<section class="panel" style="${themeStyle(pinned.id)}margin-top:12px;display:flex;align-items:center;gap:14px;border-color:var(--accent);">${avatar(pinned.id, "lg")}<div style="flex:1;min-width:0;"><p class="kicker">Your score</p><h2 class="h-title">${esc(pinned.name)}</h2></div><div class="big-score ${scoreCls(pinned.totalScore)}" style="font-size:2.4rem;">${pinned.totalScore}</div></section>` : ""}
+      <section class="panel" style="margin-top:12px;"><div class="sec-head"><div><p class="kicker">${completedCount(state.game)}/${state.game.rounds.length} rounds done</p><h2 class="h-title">Standings</h2></div></div>
+        <div class="rows">${ranked.map(function(p, i){ return rankRow(p, i, "Player " + (p.id + 1)); }).join("")}</div></section>
+      <section class="panel" style="margin-top:12px;"><div class="sec-head"><h2 class="h-title">Rounds</h2></div>${summaryTable(false)}</section>
+    </div></main>`;
+  }
+
+  function bottomNav() {
+    if (!state.game || state.viewerKind || ["welcome", "setup", "rules", "final"].includes(state.screen)) return "";
+    const cur = ["bidding", "scoring", "result"].includes(state.screen);
+    return `<nav class="nav"><div class="nav-grid">
+      <button class="nav-btn ${cur ? "on" : ""}" data-action="go-current"><span class="i">◎</span>Current</button>
+      <button class="nav-btn" data-action="open-summary"><span class="i">☰</span>Summary</button>
+      <button class="nav-btn add" data-action="open-extend"><span class="i">+</span>Rounds</button>
+      <button class="nav-btn" data-action="open-share"><span class="i">↗</span>Share</button>
+      <button class="nav-btn danger" data-action="finish-early"><span class="i">⚑</span>Finish</button>
+    </div></nav>`;
+  }
+
+  /* ---------- modals ---------- */
+  function sheet(title, kicker, body, foot, opts) {
+    opts = opts || {};
+    return `<div class="backdrop" data-backdrop><div class="sheet ${opts.narrow ? "narrow" : ""}" style="${opts.style || ""}" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="sheet-head"><div class="l">${opts.lead || ""}<div style="min-width:0;"><p class="kicker">${esc(kicker)}</p><h2 class="h-title">${esc(title)}</h2></div></div><div style="display:flex;gap:8px;align-items:center;">${opts.headRight || ""}<button class="x-btn" data-action="close-modal" aria-label="Close">×</button></div></div>
+      <div class="sheet-body">${body}</div>${foot ? `<div class="sheet-foot" ${opts.footStyle ? `style="${opts.footStyle}"` : ""}>${foot}</div>` : ""}
+    </div></div>`;
+  }
+
+  function summaryModal() {
+    if (state.modal !== "summary" || !state.game) return "";
+    return sheet("Match summary", "Scoreboard", `${scoreStrip(true).replace('class="strip"', 'class="strip" style="padding-top:0;"')}<div style="height:10px;"></div>${summaryTable(true)}`, "", { headRight: `<button class="chip-btn" data-action="copy-summary">Copy</button>` });
+  }
+
+  function shareModal() {
+    if (state.modal !== "share" || !state.game) return "";
+    const ready = firebaseConfigured();
+    const code = sanitizeCode(state.shareCode || state.sync.matchCode || generateMatchCode());
+    const miniList = function(action, label, disabled) {
+      return `<div class="mini-list">${state.game.players.map(function(p, i){ return `<button class="mini" data-action="${action}" data-index="${i}" ${disabled ? "disabled" : ""} title="${esc(label)}">${avatar(i, "sm")}<span>${esc(p.name)}</span></button>`; }).join("")}</div>`;
+    };
+    const body = `<div class="share-grid">
+      <section class="share-card"><h3>Snapshot links</h3><p>Works right away on GitHub Pages. Read-only; copy a fresh one after later rounds.</p><button class="btn btn-gold btn-full" data-action="copy-snapshot">Copy match snapshot</button><p style="margin:12px 0 0;font-size:.75rem;">Personal snapshot (pins that player):</p>${miniList("copy-player-snapshot", "Copy personal snapshot", false)}</section>
+      <section class="share-card"><h3>Text summary</h3><p>Best for WhatsApp or a group chat. Includes standings and completed rounds.</p><button class="btn btn-soft btn-full" data-action="copy-summary">Copy text summary</button></section>
+      <section class="share-card"><h3>Live sync</h3><p>True live updates need Firebase config pasted inside this HTML file. Status: ${ready ? "Ready" : "Needs Firebase"}.</p><input class="input" style="text-transform:uppercase;" data-input="shareCode" value="${esc(code)}"><div style="height:8px;"></div><button class="btn btn-gold btn-full" data-action="start-live">Start live</button><p style="margin:10px 0 0;">${esc(state.sync.status)} ${state.sync.error ? "- " + esc(state.sync.error) : ""}</p>${miniList("copy-player-live", "Copy personal live link", !ready)}</section>
+      <section class="share-card"><h3>Best free setup</h3><p>GitHub Pages for the file and Firebase Realtime Database (free Spark plan) for live scores. Plenty for one table of players.</p><button class="btn btn-soft btn-full" data-action="copy-live">Copy live match link</button></section>
+    </div>`;
+    return sheet("Share scores", "Phones and iPads", body, "");
+  }
+
+  function pickerModal() {
+    if (state.modal !== "picker" || state.pickerIndex == null) return "";
+    const i = state.pickerIndex;
+    const c = state.config;
+    const name = c.playerNames[i] || "Player " + (i + 1);
+    const usedColors = c.playerColors.filter(function(_, k){ return k !== i; });
+    const usedIcons = c.playerIcons.filter(function(_, k){ return k !== i; });
+    const swatches = PICKER_ORDER.map(function(idx){
+      const t = THEMES[idx];
+      const on = c.playerColors[i] === idx;
+      return `<button class="swatch ${on ? "on" : ""} ${usedColors.indexOf(idx) !== -1 ? "taken" : ""}" style="--c:${t.c};" data-action="pick-color" data-color="${idx}" aria-label="${esc(t.name)}${usedColors.indexOf(idx) !== -1 ? " (used by another player)" : ""}" aria-pressed="${on}" title="${esc(t.name)}">${on ? "✓" : ""}</button>`;
+    }).join("");
+    const body = `<div class="field"><span class="label">Color · ${esc(THEMES[c.playerColors[i]].name)}</span><div class="swatches">${swatches}</div><p class="help">A small dot means another player already has that color.</p></div>`;
+    return sheet(name, "Player " + (i + 1), body, `<button class="btn btn-gold btn-full" data-action="close-modal">Done</button>`, { narrow: true, style: themeStyle(i), lead: avatar(i, "lg"), footStyle: "grid-template-columns:1fr;" });
+  }
+
+  function extendModal() {
+    if (state.modal !== "extend" || !state.game || !state.extendDraft) return "";
+    const d = state.extendDraft;
+    const max = maxCardsFor(state.config);
+    const start = state.game.rounds.length;
+    const last = state.game.rounds[start - 1].cards;
+    const rows = d.cards.map(function(cards, k){
+      const t = trumpFor(start + k);
+      const nt = isNoTrump(t);
+      return `<div class="ext-row"><div class="ext-suit ${isRed(t) ? "red" : ""} ${nt ? "nt" : ""}">${nt ? "NT" : t.icon + TXT}</div><div class="rn">Round ${start + k + 1}<small>${esc(nt ? "No trump" : t.name)}</small></div>${stepper("extend-card", cards, `data-index="${k}"`, true)}</div>`;
+    }).join("");
+    const body = `<p class="help" style="margin:0 0 14px;">This match has ${start} rounds; the last one had ${last} ${last === 1 ? "card" : "cards"}. Up to ${max} cards each with ${state.game.players.length} players.</p>
+      <div class="field"><span class="label">How many rounds to add?</span>${stepper("extend-count", d.cards.length, "")}</div>
+      <div class="field" style="margin-top:14px;"><span class="label">Quick fill</span><div class="quick">
+        <button data-action="extend-fill" data-value="same">All ${last} cards</button>
+        <button data-action="extend-fill" data-value="down">Count down</button>
+        <button data-action="extend-fill" data-value="up">Count up</button>
+        <button data-action="extend-fill" data-value="max">All ${max} cards</button>
+      </div></div>
+      <div class="field" style="margin-top:14px;"><span class="label">Cards per new round</span></div>
+      <div class="ext-list" style="margin-top:8px;">${rows}</div>`;
+    return sheet("Add rounds", "Extend match", body, `<button class="btn btn-soft" data-action="close-modal">Cancel</button><button class="btn btn-gold" data-action="confirm-extend">Add ${d.cards.length} ${d.cards.length === 1 ? "round" : "rounds"}</button>`, { narrow: true });
+  }
+
+  function makeSummaryText() {
+    if (!state.game) return "";
+    const cr = currentRound();
+    const lines = [];
+    lines.push("Kachuful Match Summary · " + modeLabel());
+    lines.push("Status: " + (state.game.endedEarly ? "Finished early" : state.game.isFinished ? "Finished" : "In progress"));
+    lines.push("Round " + (state.game.currentIndex + 1) + "/" + state.game.rounds.length + (cr ? " - " + cr.cards + " cards - " + (cr.trump || NO_TRUMP).name : ""));
+    lines.push("");
+    lines.push("Standings:");
+    standings(state.game.players).forEach(function(p, i){ lines.push((i + 1) + ". " + p.name + ": " + p.totalScore); });
+    lines.push("");
+    lines.push("Completed rounds:");
+    state.game.rounds.filter(function(r){ return r.status === "completed"; }).forEach(function(r){
+      const row = state.game.players.map(function(p, i){ return p.name + " bid " + r.bids[i] + " - " + madeLabel(r, i) + " " + formatScore(r.scores[i]); }).join(" | ");
+      lines.push("R" + r.num + (r.doublePoints ? " · 2X" : "") + " (" + r.cards + " cards, " + (r.trump || NO_TRUMP).name + "): " + row);
+    });
+    return lines.join("\n");
+  }
+
+  function render() {
+    const oldBody = app.querySelector(".sheet-body");
+    const keepScroll = oldBody && lastModal === state.modal ? oldBody.scrollTop : 0;
+    let html = "";
+    if (state.screen === "welcome") html = welcomeScreen();
+    else if (state.screen === "setup") html = setupScreen();
+    else if (state.screen === "rules") html = rulesScreen();
+    else if (state.screen === "bidding" && state.game) html = biddingScreen();
+    else if (state.screen === "scoring" && state.game) html = scoringScreen();
+    else if (state.screen === "result" && state.game) html = resultScreen();
+    else if (state.screen === "edit" && state.game) html = editScreen();
+    else if (state.screen === "final" && state.game) html = finalScreen();
+    else if (state.screen === "viewer") html = viewerScreen();
+    else html = welcomeScreen();
+    html += summaryModal() + shareModal() + pickerModal() + extendModal();
+    app.innerHTML = html;
+    if (keepScroll) { const nb = app.querySelector(".sheet-body"); if (nb) nb.scrollTop = keepScroll; }
+    if (lastScreen !== null && lastScreen !== state.screen) window.scrollTo(0, 0);
+    lastModal = state.modal;
+    lastScreen = state.screen;
+    document.body.style.overflow = state.modal ? "hidden" : "";
+  }
+
+  /* ---------- actions ---------- */
+  function startMatch() {
+    const config = normalizeConfig(state.config);
+    const seq = buildSequence(config);
+    const players = config.playerNames.map(function(name, i){
+      return { id: i, name: String(name || "").trim() || "Player " + (i + 1), colorIndex: config.playerColors[i], iconIndex: config.playerIcons[i], totalScore: 0 };
+    });
+    state.config = config;
+    const rounds = seq.map(function(cards, i){
+      return { num: i + 1, cards: cards, trump: trumpFor(i), bids: Array(config.playerCount).fill(0), actual: Array(config.playerCount).fill(null), made: Array(config.playerCount).fill(null), scores: Array(config.playerCount).fill(0), status: "bidding" };
+    });
+    state.game = { scoringMode: config.scoringMode, players: players, rounds: rounds, currentIndex: 0, isFinished: false };
+    state.pinned = null;
+    state.error = "";
+    state.screen = "bidding";
+    commit();
+  }
+
+  function adjustSetup(field, delta) {
+    const c = normalizeConfig(state.config);
+    if (field === "playerCount") {
+      c.playerCount = clamp(c.playerCount + delta, MIN_PLAYERS, MAX_PLAYERS);
+      while (c.playerNames.length < c.playerCount) c.playerNames.push("Player " + (c.playerNames.length + 1));
+      c.playerNames = c.playerNames.slice(0, c.playerCount);
+    } else if (field === "totalRounds") {
+      c.totalRounds = clamp(c.totalRounds + delta, 1, 300);
+    }
+    state.config = normalizeConfig(c);
+    commit();
+  }
+
+  function stepRoundArray(kind, idx, delta) {
+    const r = state.screen === "edit" ? editRound() : currentRound();
+    if (!r) return;
+    const arrName = kind === "bid" ? "bids" : "actual";
+    let next = clamp((r[arrName][idx] || 0) + delta, 0, r.cards);
+    if (kind === "bid" && idx === state.game.players.length - 1) {
+      const sumExLast = r.bids.slice(0, -1).reduce(function(a,b){ return a + Number(b || 0); }, 0);
+      const restricted = r.cards - sumExLast;
+      if (next === restricted) {
+        next = delta > 0 ? clamp(next + 1, 0, r.cards) : clamp(next - 1, 0, r.cards);
+        if (next === restricted) return;
+      }
+    }
+    r[arrName][idx] = next;
+    state.error = "";
+    commit();
+  }
+
+  function setMade(idx, value) {
+    const r = state.screen === "edit" ? editRound() : currentRound();
+    if (!r) return;
+    const ch = roundChoices(r)[idx];
+    if (ch && ch.forced) return;
+    const marks = r.bids.map(function(_, i){ return r.made && r.made[i] != null ? r.made[i] : null; });
+    // Tap a manual choice again to clear it, including an invalid legacy entry.
+    marks[idx] = marks[idx] === value ? null : value;
+    if (marks[idx] !== null && !fitsRound(r, marks)) return;
+    r.made = marks;
+    state.error = "";
+    commit();
+  }
+
+  function startRound() {
+    const r = currentRound();
+    const total = r.bids.reduce(function(a,b){ return a + Number(b || 0); }, 0);
+    if (isBlockedBidTotal(total, r.cards)) {
+      state.error = "Bid total cannot equal " + r.cards + ". Someone has to be under or over, so change the total to " + (r.cards - 1) + " or less, or " + (r.cards + 1) + " or more.";
+      render();
+      return;
+    }
+    if (!Array.isArray(r.made) || r.made.length !== state.game.players.length) r.made = Array(state.game.players.length).fill(null);
+    r.status = "playing";
+    state.screen = "scoring";
+    state.error = "";
+    commit();
+  }
+
+  function resolveResults(round) {
+    const results = roundChoices(round).map(function(c){ return c.value; });
+    if (!fitsRound(round, results)) {
+      state.error = "These results cannot add up to " + round.cards + " tricks. Tap a selected result to clear it.";
+    } else if (results.includes(null)) {
+      state.error = "Choose Made or Missed for each remaining player.";
+    } else {
+      round.inputMarks = round.made.slice();
+      round.made = results;
+      return true;
+    }
+    render();
+    return false;
+  }
+
+  function finalizeRound() {
+    const r = currentRound();
+    if (!resolveResults(r)) return;
+    r.actual = r.bids.map(function(bid, i){ return madeValue(r, i) ? Number(bid || 0) : null; });
+    r.status = "completed";
+    updateGame(state.game);
+    state.screen = "result";
+    state.error = "";
+    commit();
+  }
+
+  function saveEdit() {
+    const idx = state.editIndex == null ? state.game.currentIndex : state.editIndex;
+    const r = editRound();
+    const bidTotal = r.bids.reduce(function(a,b){ return a + Number(b || 0); }, 0);
+    if (isBlockedBidTotal(bidTotal, r.cards)) {
+      state.error = "Bid total cannot equal " + r.cards + ". Change the bids to " + (r.cards - 1) + " or less, or " + (r.cards + 1) + " or more.";
+      render();
+      return;
+    }
+    if (!resolveResults(r)) return;
+    r.actual = r.bids.map(function(bid, i){ return madeValue(r, i) ? Number(bid || 0) : null; });
+    r.status = "completed";
+    state.game.rounds[idx] = r;
+    state.editDraft = null;
+    updateGame(state.game);
+    state.screen = state.editReturn || "result";
+    state.editIndex = null;
+    state.error = "";
+    commit();
+  }
+
+  function nextRound() {
+    if (state.game.isFinished || state.game.currentIndex >= state.game.rounds.length - 1) {
+      state.game.isFinished = true;
+      state.screen = "final";
+    } else {
+      state.game.currentIndex += 1;
+      state.screen = "bidding";
+    }
+    state.error = "";
+    commit();
+  }
+
+  function finishEarly() {
+    if (!state.game) return;
+    if (confirm("Finish this match now and show the leaderboard? Scores will not be deleted.")) {
+      state.game.isFinished = true;
+      state.game.endedEarly = true;
+      state.screen = "final";
+      state.modal = null;
+      state.error = "";
+      commit();
+    }
+  }
+
+  function newMatch() {
+    state.game = null;
+    state.screen = "setup";
+    state.modal = null;
+    state.pinned = null;
+    state.error = "";
+    state.sync = { enabled: false, role: null, matchCode: "", status: "Offline", error: "" };
+    stopLiveListener();
+    clearLocal();
+    render();
+  }
+
+  /* Add rounds */
+  function openExtend() {
+    if (!state.game || state.viewerKind) return;
+    const max = maxCardsFor(state.config);
+    const last = state.game.rounds[state.game.rounds.length - 1].cards;
+    state.extendDraft = { cards: Array(3).fill(clamp(last, 1, max)) };
+    state.modal = "extend";
+    render();
+  }
+  function extendCount(delta) {
+    const d = state.extendDraft;
+    const n = clamp(d.cards.length + delta, 1, MAX_ADD_ROUNDS);
+    while (d.cards.length < n) d.cards.push(d.cards[d.cards.length - 1]);
+    d.cards.length = n;
+    render();
+  }
+  function extendCard(k, delta) {
+    const d = state.extendDraft;
+    d.cards[k] = clamp(d.cards[k] + delta, 1, maxCardsFor(state.config));
+    render();
+  }
+  function extendFill(kind) {
+    const d = state.extendDraft;
+    const max = maxCardsFor(state.config);
+    const last = clamp(state.game.rounds[state.game.rounds.length - 1].cards, 1, max);
+    d.cards = d.cards.map(function(_, k){
+      if (kind === "down") return Math.max(1, last - 1 - k);
+      if (kind === "up") return Math.min(max, last + 1 + k);
+      if (kind === "max") return max;
+      return last;
+    });
+    render();
+  }
+  function confirmExtend() {
+    const g = state.game;
+    const start = g.rounds.length;
+    const n = g.players.length;
+    state.extendDraft.cards.forEach(function(cards, k){
+      const index = start + k;
+      g.rounds.push({ num: index + 1, cards: cards, trump: trumpFor(index), bids: Array(n).fill(0), actual: Array(n).fill(null), made: Array(n).fill(null), scores: Array(n).fill(0), status: "bidding" });
+    });
+    g.isFinished = false;
+    g.endedEarly = false;
+    const stayOnResult = state.screen === "result";
+    if (!stayOnResult) {
+      const cur = g.rounds[g.currentIndex];
+      if (cur && cur.status === "completed") {
+        const next = g.rounds.findIndex(function(r, i){ return i > g.currentIndex && r.status !== "completed"; });
+        g.currentIndex = next >= 0 ? next : start;
+      }
+    }
+    updateGame(g);
+    if (!stayOnResult) state.screen = currentScreenForGame();
+    state.modal = null;
+    state.extendDraft = null;
+    state.error = "";
+    commit();
+  }
+
+  function closeModal() {
+    state.modal = null;
+    state.extendDraft = null;
+    state.pickerIndex = null;
+    render();
+  }
+
+  document.addEventListener("click", function(e){
+    const bd = e.target.closest("[data-backdrop]");
+    if (bd && e.target === bd) { closeModal(); return; }
+
+    const screenBtn = e.target.closest("[data-screen]");
+    if (screenBtn) {
+      state.screen = screenBtn.getAttribute("data-screen");
+      state.modal = null;
+      state.error = "";
+      if (state.screen === "setup") state.config = normalizeConfig(state.config);
+      commit();
+      return;
+    }
+    const btn = e.target.closest("[data-action]");
+    if (!btn || btn.disabled) return;
+    const action = btn.getAttribute("data-action");
+    const idx = btn.hasAttribute("data-index") ? Number(btn.getAttribute("data-index")) : null;
+    const delta = btn.hasAttribute("data-delta") ? Number(btn.getAttribute("data-delta")) : 0;
+
+    if (action === "setup-step") adjustSetup(btn.getAttribute("data-field"), delta);
+    else if (action === "scoring-mode") { state.config.scoringMode = btn.getAttribute("data-value"); commit(); }
+    else if (action === "double-round" && !state.viewerKind && ["bidding", "scoring"].includes(state.screen)) {
+      const round = currentRound();
+      round.doublePoints = !round.doublePoints;
+      commit();
+    }
+    else if (action === "select-decks") { const c = normalizeConfig(state.config); c.deckCount = Number(btn.getAttribute("data-value")); state.config = normalizeConfig(c); commit(); }
+    else if (action === "select-trump") { state.config.trumpMode = btn.getAttribute("data-value"); state.config = normalizeConfig(state.config); commit(); }
+    else if (action === "select-round-mode") { state.config.roundMode = btn.getAttribute("data-value"); state.config = normalizeConfig(state.config); commit(); }
+    else if (action === "open-picker") { state.pickerIndex = idx; state.modal = "picker"; render(); }
+    else if (action === "pick-color") { const c = normalizeConfig(state.config); c.playerColors[state.pickerIndex] = clamp(Number(btn.getAttribute("data-color")), 0, THEMES.length - 1); state.config = c; commit(); }
+    else if (action === "pick-icon") { const c = normalizeConfig(state.config); c.playerIcons[state.pickerIndex] = clamp(Number(btn.getAttribute("data-icon")), 0, ICONS.length - 1); state.config = c; commit(); }
+    else if (action === "start-match") startMatch();
+    else if (action === "go-current") { state.screen = currentScreenForGame(); state.modal = null; state.error = ""; commit(); }
+    else if (action === "open-summary") { if (state.game) { state.modal = "summary"; render(); } }
+    else if (action === "open-share") { if (state.game) { state.modal = "share"; render(); } }
+    else if (action === "open-extend") openExtend();
+    else if (action === "extend-count") extendCount(delta);
+    else if (action === "extend-card") extendCard(idx, delta);
+    else if (action === "extend-fill") extendFill(btn.getAttribute("data-value"));
+    else if (action === "confirm-extend") confirmExtend();
+    else if (action === "close-modal") closeModal();
+    else if (action === "toggle-pin") { state.pinned = state.pinned === idx ? null : idx; commit(); }
+    else if (action === "step-bid" || action === "step-edit-bid") stepRoundArray("bid", idx, delta);
+    else if (action === "set-made" || action === "set-edit-made") setMade(idx, btn.getAttribute("data-made") === "true");
+    else if (action === "start-round") startRound();
+    else if (action === "finalize-round") finalizeRound();
+    else if (action === "next-round") nextRound();
+    else if (action === "finish-early") finishEarly();
+    else if (action === "edit-round") { state.editDraft = null; state.editIndex = idx; state.editReturn = state.screen === "edit" ? "result" : state.screen; state.modal = null; state.screen = "edit"; state.error = ""; commit(); }
+    else if (action === "cancel-edit") { state.editDraft = null; state.screen = state.editReturn || "result"; state.editIndex = null; state.error = ""; commit(); }
+    else if (action === "save-edit") saveEdit();
+    else if (action === "new-match") newMatch();
+    else if (action === "copy-summary") copyText(makeSummaryText(), "Summary");
+    else if (action === "copy-snapshot") { const link = snapshotLink(); if (link.length > 7500) alert("This match link is very long because it contains the whole match. For long games, live sync or text summary is better."); copyText(link, "Snapshot link"); }
+    else if (action === "copy-player-snapshot") copyText(snapshotLink(idx), state.game.players[idx].name + " snapshot");
+    else if (action === "copy-live") copyText(liveLink(state.shareCode, null), "Live link");
+    else if (action === "copy-player-live") copyText(liveLink(state.shareCode, idx), state.game.players[idx].name + " live link");
+    else if (action === "start-live") {
+      if (!firebaseConfigured()) { alert("Firebase is not configured yet. Snapshot links and text summaries still work. Paste Firebase config into FIREBASE_CONFIG to enable live links."); return; }
+      const code = sanitizeCode(state.shareCode || generateMatchCode());
+      state.shareCode = code;
+      state.sync = { enabled: true, role: "admin", matchCode: code, status: "Starting live sync", error: "" };
+      scheduleLiveSync();
+      render();
+    }
+  });
+
+  document.addEventListener("input", function(e){
+    const input = e.target.closest("[data-input]");
+    if (!input) return;
+    const type = input.getAttribute("data-input");
+    if (type === "playerName") {
+      const idx = Number(input.getAttribute("data-index"));
+      const c = normalizeConfig(state.config);
+      c.playerNames[idx] = input.value;
+      state.config = c;
+      const row = input.closest(".roster-row");
+      const av = row && row.querySelector(".av");
+      if (av) av.textContent = initials(input.value || "Player " + (idx + 1));
+      saveLocal();
+    } else if (type === "customSequence") {
+      state.config.customSequence = input.value;
+      state.config.roundMode = "custom";
+      saveLocal();
+    } else if (type === "shareCode") {
+      state.shareCode = sanitizeCode(input.value);
+    }
+  });
+  // Re-render the custom sequence preview when the box loses focus.
+  document.addEventListener("change", function(e){
+    if (e.target.matches && e.target.matches('[data-input="customSequence"]')) render();
+  });
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape" && state.modal) closeModal();
+  });
+
+  function init() {
+    const params = new URLSearchParams(window.location.search);
+    const view = params.get("view");
+    const match = sanitizeCode(params.get("match"));
+    const player = params.get("player");
+    if (player != null && !Number.isNaN(Number(player))) state.pinned = Number(player);
+
+    if (view) {
+      try {
+        const snap = decodeSnapshot(view);
+        state.config = normalizeConfig(snap.config || snap.gameConfig || DEFAULT_CONFIG);
+        state.game = recalcGame(snap.game || snap.gameState || null);
+      } catch (error) {
+        state.sync.error = "Could not open this snapshot link.";
+      }
+      state.viewerKind = "snapshot";
+      state.screen = "viewer";
+      render();
+      return;
+    }
+
+    if (match) {
+      state.viewerKind = "live";
+      state.screen = "viewer";
+      state.sync = { enabled: true, role: "viewer", matchCode: match, status: "Connecting", error: "" };
+      render();
+      listenLive(match);
+      return;
+    }
+
+    const keys = [STORAGE_KEY].concat(OLD_KEYS);
+    for (let i = 0; i < keys.length; i++) {
+      const raw = localStorage.getItem(keys[i]);
+      if (!raw) continue;
+      try {
+        const parsed = JSON.parse(raw);
+        state.config = normalizeConfig(parsed.config || parsed.gameConfig || DEFAULT_CONFIG);
+        state.game = recalcGame(parsed.game || parsed.gameState || null);
+        state.screen = parsed.screen || (state.game ? currentScreenForGame() : "welcome");
+        if (state.screen === "edit" || state.screen === "viewer") state.screen = currentScreenForGame();
+        break;
+      } catch (err) {}
+    }
+    render();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
